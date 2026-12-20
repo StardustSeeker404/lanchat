@@ -1,9 +1,26 @@
 import sys
+import ctypes
+import traceback
 import tkinter as tk
 from tkinter import messagebox
 
 from config import MAX_NAME_LEN
 from chat_window import ChatWindow
+
+
+WINDOW_TITLE = "教室聊天"
+
+
+def find_existing_window():
+    user32 = ctypes.windll.user32
+    hwnd = user32.FindWindowW(None, None)
+    while hwnd:
+        buf = ctypes.create_unicode_buffer(256)
+        user32.GetWindowTextW(hwnd, buf, 256)
+        if buf.value.startswith(WINDOW_TITLE):
+            return hwnd
+        hwnd = user32.FindWindowExW(None, hwnd, None, None)
+    return 0
 
 
 class LoginWindow:
@@ -51,18 +68,28 @@ class LoginWindow:
             messagebox.showwarning("提示", f"用户名不能超过 {MAX_NAME_LEN} 个字符")
             return
         self.root.destroy()
-        ChatWindow(name)
+        try:
+            ChatWindow(name)
+        except Exception as e:
+            traceback.print_exc()
+            messagebox.showerror("错误", f"打开聊天窗口失败: {e}")
 
 
 def main():
     if sys.version_info < (3, 6):
         print("需要 Python 3.6+")
         return
+    hwnd = find_existing_window()
+    if hwnd:
+        user32 = ctypes.windll.user32
+        user32.ShowWindow(hwnd, 9)
+        user32.SetForegroundWindow(hwnd)
+        return
     try:
         LoginWindow()
     except Exception as e:
+        traceback.print_exc()
         messagebox.showerror("错误", f"启动失败: {e}")
-        print(e)
 
 
 if __name__ == "__main__":
